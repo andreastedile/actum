@@ -1,4 +1,4 @@
-use crate::actor_test::effect::completed_effect::{CompletedEffect, CompletedEffectToActor, CompletedEffectToTestkit};
+use crate::actor_test::effect::completed_effect::{CompletedEffectToActor, CompletedEffectToTestkit};
 use crate::actor_test::effect::create_child_effect::{
     CreateChildEffectToActor, CreateChildEffectToTestkit, TypeErasedCreateChildEffect,
 };
@@ -355,18 +355,15 @@ impl<M, Output> Testkit<M, Output> {
     ///     let ActumWithTestkit { task, mut actor_ref, mut testkit } = actum_with_testkit(parent);
     ///     let handle = tokio::spawn(task);
     ///
-    ///     testkit.expect_completed_effect(async |effect| {
-    ///         assert_eq!(*effect.output, "returned");
+    ///     testkit.expect_completed_effect(async |output| {
+    ///         assert_eq!(*output, "returned");
     ///     }).await;
     ///
     ///     handle.await.unwrap();
     /// }
     /// ```
     #[must_use]
-    pub async fn expect_completed_effect<T>(
-        &mut self,
-        handler: impl for<'a> AsyncFnOnce(CompletedEffect<'a, Output>) -> T,
-    ) -> T
+    pub async fn expect_completed_effect<T>(&mut self, handler: impl for<'a> AsyncFnOnce(&'a Output) -> T) -> T
     where
         M: Send + 'static,
         Output: Send + 'static,
@@ -374,7 +371,7 @@ impl<M, Output> Testkit<M, Output> {
         let t = self
             .test_next_effect(async |effect| {
                 let variant = effect.into_completed().expect("unexpected effect");
-                handler(variant).await
+                handler(variant.output).await
             })
             .await;
         self.closed = true;
@@ -394,8 +391,8 @@ mod tests {
         let handle = tokio::spawn(task);
 
         let _ = testkit
-            .expect_completed_effect(async |effect| {
-                assert_eq!(*effect.output, 42);
+            .expect_completed_effect(async |output| {
+                assert_eq!(*output, 42);
             })
             .await;
 

@@ -72,8 +72,8 @@ async fn test() {
         .await;
 
     let _ = child_tk
-        .expect_completed_effect(async |effect| {
-            assert_eq!(*effect.output, 2);
+        .expect_completed_effect(async |output| {
+            assert_eq!(*output, 2);
         })
         .await;
 
