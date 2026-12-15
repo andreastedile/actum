@@ -4,6 +4,7 @@ use crate::actor_test::effect::create_child_effect::{
 };
 use crate::actor_test::effect::recv_effect::{RecvEffect, RecvEffectToActor, RecvEffectToTestkit};
 use crate::actor_test::effect::{Effect, EffectPrivate};
+use crate::prelude::CreateChildEffect;
 use futures::channel::{mpsc, oneshot};
 use futures::{FutureExt, StreamExt};
 use std::fmt::{Debug, Formatter};
@@ -210,8 +211,8 @@ impl<M, Output> Testkit<M, Output> {
         Output: Send + 'static,
     {
         self.test_next_effect(async |effect| {
-            let variant = effect.into_recv().expect("unexpected effect");
-            handler(variant).await
+            let effect = effect.into_recv().expect("unexpected effect");
+            handler(effect).await
         })
         .await
     }
@@ -254,8 +255,7 @@ impl<M, Output> Testkit<M, Output> {
     ///     let ActumWithTestkit { task, mut actor_ref, testkit: mut parent_tk } = actum_with_testkit(parent);
     ///     let handle = tokio::spawn(task);
     ///
-    ///     let mut child_tk = parent_tk.expect_create_child_effect(async |mut effect| {
-    ///         let effect = effect.downcast_unwrap::<u32, ()>();
+    ///     let mut child_tk = parent_tk.expect_create_child_effect::<u32, (), _>(async |mut effect| {
     ///         effect.testkit
     ///     }).await;
     ///
@@ -266,7 +266,7 @@ impl<M, Output> Testkit<M, Output> {
     /// }
     /// ```
     #[must_use]
-    pub async fn expect_create_child_effect<T>(
+    pub async fn expect_type_erased_create_child_effect<T>(
         &mut self,
         handler: impl for<'a> AsyncFnOnce(TypeErasedCreateChildEffect) -> T,
     ) -> T
@@ -275,8 +275,27 @@ impl<M, Output> Testkit<M, Output> {
         Output: Send + 'static,
     {
         self.test_next_effect(async |effect| {
-            let variant = effect.into_create_child().expect("unexpected effect");
-            handler(variant).await
+            let effect = effect.into_create_child().expect("unexpected effect");
+            handler(effect).await
+        })
+        .await
+    }
+
+    #[must_use]
+    pub async fn expect_create_child_effect<M2, Output2, T>(
+        &mut self,
+        handler: impl for<'a> AsyncFnOnce(CreateChildEffect<M2, Output2>) -> T,
+    ) -> T
+    where
+        M: Send + 'static,
+        Output: Send + 'static,
+        M2: 'static,
+        Output2: 'static,
+    {
+        self.test_next_effect(async |effect| {
+            let effect = effect.into_create_child().expect("unexpected effect");
+            let typed_effect = effect.downcast_unwrap::<M2, Output2>();
+            handler(typed_effect).await
         })
         .await
     }
