@@ -34,7 +34,7 @@ impl<M, Output> Debug for Testkit<M, Output> {
 struct TestkitState<M, Output> {
     recv_effect_to_testkit_receiver: mpsc::Receiver<RecvEffectToTestkit<M>>,
     recv_effect_to_actor_sender: mpsc::Sender<RecvEffectToActor<M>>,
-    create_child_to_testkit_receiver: mpsc::Receiver<CreateChildEffectToTestkit>,
+    create_child_effect_to_testkit_receiver: mpsc::Receiver<CreateChildEffectToTestkit>,
     create_child_effect_to_actor_sender: mpsc::Sender<CreateChildEffectToActor>,
     completed_effect_to_testkit_receiver: oneshot::Receiver<CompletedEffectToTestkit<Output>>,
     /// Wrapped in Option so that it can be taken.
@@ -59,7 +59,7 @@ impl<M, Output> TestkitState<M, Output> {
             Poll::Pending => {}
         };
 
-        match self.create_child_to_testkit_receiver.poll_next_unpin(cx) {
+        match self.create_child_effect_to_testkit_receiver.poll_next_unpin(cx) {
             Poll::Ready(None) => {
                 // this kind of effect comes from within the actor's cell:
                 // therefore, this case implies that the cell has been dropped.
@@ -88,7 +88,7 @@ impl<M, Output> Testkit<M, Output> {
     pub(crate) const fn new(
         recv_effect_to_testkit_receiver: mpsc::Receiver<RecvEffectToTestkit<M>>,
         recv_effect_to_actor_sender: mpsc::Sender<RecvEffectToActor<M>>,
-        create_child_to_testkit_receiver: mpsc::Receiver<CreateChildEffectToTestkit>,
+        create_child_effect_to_testkit_receiver: mpsc::Receiver<CreateChildEffectToTestkit>,
         create_child_effect_to_actor_sender: mpsc::Sender<CreateChildEffectToActor>,
         completed_effect_to_testkit_receiver: oneshot::Receiver<CompletedEffectToTestkit<Output>>,
         completed_effect_to_actor_sender: oneshot::Sender<CompletedEffectToActor<Output>>,
@@ -97,7 +97,7 @@ impl<M, Output> Testkit<M, Output> {
             state: TestkitState {
                 recv_effect_to_testkit_receiver,
                 recv_effect_to_actor_sender,
-                create_child_to_testkit_receiver,
+                create_child_effect_to_testkit_receiver,
                 create_child_effect_to_actor_sender,
                 completed_effect_to_testkit_receiver,
                 completed_effect_to_actor_sender: Some(completed_effect_to_actor_sender),
