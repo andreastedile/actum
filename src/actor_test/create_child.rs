@@ -4,7 +4,7 @@ use crate::actor_test::effect::recv_effect::{RecvEffectToActor, RecvEffectToTest
 use crate::actor_test::receive_message::MessageReceiver;
 use crate::actor_test::scoped::{BoxTestActor, ScopedActorTask};
 use crate::core::children_tracker::ChildrenTracker;
-use crate::prelude::{ActorRef, CreateActorResult, CreateChild, Testkit};
+use crate::prelude::{ActorRef, CreateChild, CreatedActor, Testkit};
 use either::Either;
 use futures::StreamExt;
 use futures::channel::{mpsc, oneshot};
@@ -45,7 +45,7 @@ impl CreateChild for ActorCell {
     async fn create_child<M, F, Fut, Output>(
         &mut self,
         f: F,
-    ) -> CreateActorResult<M, Self::ScopedActorTaskT<M, F, Fut, Output>>
+    ) -> CreatedActor<M, Self::ScopedActorTaskT<M, F, Fut, Output>>
     where
         M: Send + 'static,
         F: FnOnce(Self, MessageReceiver<M>, ActorRef<M>) -> Fut + Send + 'static,
@@ -112,6 +112,6 @@ impl CreateChild for ActorCell {
             completed_effect_to_actor_channel.1,
         );
 
-        CreateActorResult::new(task, actor_ref)
+        CreatedActor::new(task, actor_ref)
     }
 }

@@ -1,9 +1,9 @@
 use crate::actor::receive_message::MessageReceiver;
 use crate::actor::scoped::ScopedActorTask;
 use crate::core::actor_ref::ActorRef;
-use crate::core::actor_to_spawn::CreateActorResult;
 use crate::core::children_tracker::ChildrenTracker;
 use crate::core::create_child::CreateChild;
+use crate::core::created_actor::CreatedActor;
 use futures::channel::mpsc;
 use std::future::Future;
 
@@ -42,7 +42,7 @@ impl CreateChild for ActorCell {
     async fn create_child<M, F, Fut, Output>(
         &mut self,
         f: F,
-    ) -> CreateActorResult<M, Self::ScopedActorTaskT<M, F, Fut, Output>>
+    ) -> CreatedActor<M, Self::ScopedActorTaskT<M, F, Fut, Output>>
     where
         M: Send + 'static,
         F: FnOnce(Self, MessageReceiver<M>, ActorRef<M>) -> Fut + Send + 'static,
@@ -59,6 +59,6 @@ impl CreateChild for ActorCell {
 
         let task = ScopedActorTask::new(f, cell, receiver, actor_ref.clone(), Some(tracker));
 
-        CreateActorResult::new(task, actor_ref)
+        CreatedActor::new(task, actor_ref)
     }
 }

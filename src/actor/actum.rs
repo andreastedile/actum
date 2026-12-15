@@ -2,10 +2,10 @@ use crate::actor::create_child::ActorCell;
 use crate::actor::receive_message::MessageReceiver;
 use crate::actor::scoped::ScopedActorTask;
 use crate::core::actor_ref::ActorRef;
-use crate::core::actor_to_spawn::CreateActorResult;
+use crate::core::created_actor::CreatedActor;
 use futures::channel::mpsc;
 
-pub fn actum<M, F, Fut, Output>(f: F) -> CreateActorResult<M, ScopedActorTask<M, F, Fut, Output>>
+pub fn actum<M, F, Fut, Output>(f: F) -> CreatedActor<M, ScopedActorTask<M, F, Fut, Output>>
 where
     M: Send + 'static,
     F: FnOnce(ActorCell, MessageReceiver<M>, ActorRef<M>) -> Fut + Send + 'static,
@@ -20,5 +20,5 @@ where
 
     let task = ScopedActorTask::new(f, cell, receiver, actor_ref.clone(), None);
 
-    CreateActorResult::new(task, actor_ref)
+    CreatedActor::new(task, actor_ref)
 }

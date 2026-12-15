@@ -8,7 +8,7 @@ pub use crate::actor_test::effect::create_child_effect::TypeErasedCreateChildEff
 pub use crate::actor_test::effect::recv_effect::RecvEffect;
 pub use crate::actor_test::testkit::Testkit;
 pub use crate::core::actor_ref::ActorRef;
-pub use crate::core::actor_to_spawn::CreateActorResult;
 pub use crate::core::create_child::CreateChild;
+pub use crate::core::created_actor::CreatedActor;
 pub use crate::core::receive_message::ReceiveMessage;
 pub use crate::core::receive_message::Recv;

@@ -1,5 +1,5 @@
 use crate::core::actor_ref::ActorRef;
-use crate::core::actor_to_spawn::CreateActorResult;
+use crate::core::created_actor::CreatedActor;
 use crate::core::receive_message::ReceiveMessage;
 use std::future::Future;
 
@@ -54,7 +54,7 @@ pub trait CreateChild: Sized + Send + 'static {
     fn create_child<M, F, Fut, Output>(
         &mut self,
         f: F,
-    ) -> impl Future<Output = CreateActorResult<M, Self::ScopedActorTaskT<M, F, Fut, Output>>> + Send + '_
+    ) -> impl Future<Output = CreatedActor<M, Self::ScopedActorTaskT<M, F, Fut, Output>>> + Send + '_
     where
         M: Send + 'static,
         F: FnOnce(Self, Self::ReceiveMessageT<M>, ActorRef<M>) -> Fut + Send + 'static,

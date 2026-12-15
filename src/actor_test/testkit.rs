@@ -335,8 +335,8 @@ impl<M, Output> Testkit<M, Output> {
 
 #[cfg(test)]
 mod tests {
-    use crate::actor_test::actum_with_testkit::actum_with_testkit;
     use crate::actor_test::actum_with_testkit::ActumWithTestkit;
+    use crate::actor_test::actum_with_testkit::actum_with_testkit;
 
     #[tokio::test]
     async fn test_that_closed_becomes_true_after_the_completed_effect_is_received() {
