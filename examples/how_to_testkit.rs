@@ -62,9 +62,7 @@ async fn test() {
         })
         .await;
 
-    let mut child_tk = parent_tk
-        .expect_create_child_effect::<u64, u64, _>(async |effect| effect.testkit)
-        .await;
+    let mut child_tk = parent_tk.expect_child_testkit::<u64, u64>().await;
 
     let _ = child_tk
         .expect_recv_effect(async |effect| {

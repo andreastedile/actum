@@ -4,6 +4,7 @@ use crate::actor_test::effect::create_child_effect::{
 };
 use crate::actor_test::effect::recv_effect::{RecvEffect, RecvEffectToActor, RecvEffectToTestkit};
 use crate::actor_test::effect::{Effect, EffectPrivate};
+use crate::actor_test::scoped::BoxTestActor;
 use crate::prelude::CreateChildEffect;
 use futures::channel::{mpsc, oneshot};
 use futures::{FutureExt, StreamExt};
@@ -298,6 +299,35 @@ impl<M, Output> Testkit<M, Output> {
             handler(typed_effect).await
         })
         .await
+    }
+
+    #[must_use]
+    pub async fn expect_create_child_effect_and_inject<M2, Output2>(
+        &mut self,
+        actor: BoxTestActor<M2, Output2>,
+    ) -> Testkit<M2, Output2>
+    where
+        M: Send + 'static,
+        Output: Send + 'static,
+        M2: Send + 'static,
+        Output2: Send + 'static,
+    {
+        self.expect_create_child_effect(async |effect| {
+            let child_tk = effect.inject_actor(actor);
+            child_tk
+        })
+        .await
+    }
+
+    #[must_use]
+    pub async fn expect_child_testkit<M2, Output2>(&mut self) -> Testkit<M2, Output2>
+    where
+        M: Send + 'static,
+        Output: Send + 'static,
+        M2: 'static,
+        Output2: 'static,
+    {
+        self.expect_create_child_effect(async |effect| effect.testkit).await
     }
 
     /// Receives the [CompletedEffect] from the actor under test and evaluates it with the provided closure.

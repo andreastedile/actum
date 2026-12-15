@@ -46,16 +46,13 @@ async fn test() {
     let handle = tokio::spawn(task.instrument(span));
 
     let mut child_tk = parent_tk
-        .expect_create_child_effect::<u64, (), _>(async |effect| {
-            let child_tk = effect.inject_actor(Box::new(|cell, _receiver, _me| {
-                async {
-                    tracing::info!("Hello from mock!");
-                    (cell, ())
-                }
-                .boxed()
-            }));
-            child_tk
-        })
+        .expect_create_child_effect_and_inject::<u64, ()>(Box::new(|cell, _receiver, _me| {
+            async {
+                tracing::info!("Hello from mock!");
+                (cell, ())
+            }
+            .boxed()
+        }))
         .await;
 
     let _ = child_tk.expect_completed_effect(async |_| {}).await;
