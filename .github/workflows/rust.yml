@@ -29,3 +29,11 @@ jobs:
         run: cargo build --verbose
       - name: Run tests
         run: cargo test --verbose
+      - name: Run examples
+        run: |
+          for example in examples/*.rs; do
+            name=$(basename "$example" .rs)
+            echo "::group::Running example $name"
+            cargo run --example "$name" --verbose
+            echo "::endgroup::"
+          done
