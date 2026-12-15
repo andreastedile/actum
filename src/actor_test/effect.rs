@@ -27,28 +27,38 @@ impl<'a, M, Output> Debug for Effect<'a, M, Output> {
     }
 }
 
-impl<'a, M, Output> From<&'a mut EffectPrivate<M, Output>> for Effect<'a, M, Output> {
-    fn from(effect: &'a mut EffectPrivate<M, Output>) -> Self {
-        match effect {
-            EffectPrivate::Recv(variant) => Self::Recv(RecvEffect {
-                recv: &mut variant.recv,
-                discarded: &mut variant.discarded,
-            }),
-            EffectPrivate::CreateChild(variant) => Self::CreateChild(TypeErasedCreateChildEffect {
-                testkit: variant.testkit.take().unwrap(),
-                injected: &mut variant.injected,
-            }),
-            EffectPrivate::Completed(variant) => Self::Completed(CompletedEffect {
-                output: &mut variant.output,
-            }),
-        }
-    }
-}
-
 pub(crate) enum EffectPrivate<M, Output> {
     Recv(RecvEffectPrivate<M>),
     CreateChild(CreateChildEffectPrivate),
     Completed(CompletedEffectPrivate<Output>),
+}
+
+impl<M, Output> EffectPrivate<M, Output> {
+    #[allow(clippy::wrong_self_convention)]
+    pub fn to_effect(&mut self) -> Effect<'_, M, Output> {
+        match self {
+            EffectPrivate::Recv(variant) => {
+                //
+                Effect::Recv(RecvEffect {
+                    recv: &mut variant.recv,
+                    discarded: &mut variant.discarded,
+                })
+            }
+            EffectPrivate::CreateChild(variant) => {
+                //
+                Effect::CreateChild(TypeErasedCreateChildEffect {
+                    testkit: variant.testkit.take().unwrap(),
+                    injected: &mut variant.injected,
+                })
+            }
+            EffectPrivate::Completed(variant) => {
+                //
+                Effect::Completed(CompletedEffect {
+                    output: &mut variant.output,
+                })
+            }
+        }
+    }
 }
 
 impl<M, Output> From<RecvEffectToTestkit<M>> for EffectPrivate<M, Output> {

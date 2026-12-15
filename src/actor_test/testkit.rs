@@ -122,7 +122,7 @@ impl<M, Output> Testkit<M, Output> {
         }
 
         let mut effect_private = self.state.next().await.expect("testkit is closed");
-        let effect = Effect::from(&mut effect_private);
+        let effect = effect_private.to_effect();
 
         let t = handler(effect).await;
 
