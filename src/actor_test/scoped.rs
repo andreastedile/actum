@@ -1,6 +1,7 @@
 use crate::actor_test::create_child::ActorCell;
 use crate::actor_test::effect::completed_effect::{CompletedEffectToActor, CompletedEffectToTestkit};
 use crate::actor_test::receive_message::MessageReceiver;
+use crate::core::actor_future::ActorFuture;
 use crate::core::children_tracker::{ChildrenTracker, WakeParentOnDrop};
 use crate::prelude::ActorRef;
 use either::Either;
@@ -14,48 +15,57 @@ use std::ops::DerefMut;
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
 
-pub struct ScopedActorTask<M, F, Fut, Output> {
-    state: TaskState<M, F, Fut, Output>,
+pub struct ScopedActorTask<M, F, Fut>
+where
+    Fut: ActorFuture<ActorCell>,
+{
+    state: TaskState<M, F, Fut>,
     /// None if there is no parent (thus, the actor is the root of the tree).
     _waker: Option<WakeParentOnDrop>,
     _pin: PhantomPinned,
 }
 
-enum TaskState<M, F, Fut, Output> {
+enum TaskState<M, F, Fut>
+where
+    Fut: ActorFuture<ActorCell>,
+{
     State0 {
-        either: Either<F, BoxTestActor<M, Output>>,
+        either: Either<F, BoxTestActor<M, Fut::Out>>,
         receiver: MessageReceiver<M>,
         cell: ActorCell,
         actor_ref: ActorRef<M>,
-        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Output>>,
-        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Output>>,
+        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Fut::Out>>,
+        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Fut::Out>>,
     },
     State1 {
-        either: Either<ManuallyDrop<Fut>, BoxFuture<'static, (ActorCell, Output)>>,
-        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Output>>,
-        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Output>>,
+        either: Either<ManuallyDrop<Fut>, BoxFuture<'static, (ActorCell, Fut::Out)>>,
+        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Fut::Out>>,
+        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Fut::Out>>,
     },
     State2 {
         tracker: ChildrenTracker,
-        output: Output,
-        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Output>>,
-        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Output>>,
+        output: Fut::Out,
+        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Fut::Out>>,
+        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Fut::Out>>,
     },
     State3 {
-        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Output>>,
+        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Fut::Out>>,
     },
     Completed,
 }
 
-impl<M, F, Fut, Output> ScopedActorTask<M, F, Fut, Output> {
+impl<M, F, Fut> ScopedActorTask<M, F, Fut>
+where
+    Fut: ActorFuture<ActorCell>,
+{
     pub(crate) const fn new(
-        either: Either<F, BoxTestActor<M, Output>>,
+        either: Either<F, BoxTestActor<M, Fut::Out>>,
         cell: ActorCell,
         receiver: MessageReceiver<M>,
         actor_ref: ActorRef<M>,
         waker: Option<WakeParentOnDrop>,
-        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Output>>,
-        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Output>>,
+        completed_effect_to_testkit_sender: oneshot::Sender<CompletedEffectToTestkit<Fut::Out>>,
+        completed_effect_to_actor_receiver: oneshot::Receiver<CompletedEffectToActor<Fut::Out>>,
     ) -> Self {
         Self {
             state: TaskState::State0 {
@@ -72,14 +82,14 @@ impl<M, F, Fut, Output> ScopedActorTask<M, F, Fut, Output> {
     }
 }
 
-impl<M, F, Fut, Output> Future for ScopedActorTask<M, F, Fut, Output>
+impl<M, F, Fut> Future for ScopedActorTask<M, F, Fut>
 where
     M: Send + 'static,
     F: FnOnce(ActorCell, MessageReceiver<M>, ActorRef<M>) -> Fut + Send + 'static,
-    Fut: Future<Output = (ActorCell, Output)> + Send + 'static,
-    Output: Send + 'static,
+    Fut: ActorFuture<ActorCell> + Send + 'static,
+    Fut::Out: Send + 'static,
 {
-    type Output = Output;
+    type Output = Fut::Out;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         // SAFETY:

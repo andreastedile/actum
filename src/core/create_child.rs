@@ -1,3 +1,4 @@
+use crate::core::actor_future::ActorFuture;
 use crate::core::actor_ref::ActorRef;
 use crate::core::created_actor::CreatedActor;
 use crate::core::receive_message::ReceiveMessage;
@@ -15,12 +16,28 @@ pub trait CreateChild: Sized + Send + 'static {
     /// 3. returns the output of the actor's future.
     ///
     /// This ensures that actors in a tree hierarchy complete in a bottom-up order.
-    type ScopedActorTaskT<M, F, Fut, Output>: Future<Output = Output> + Send + 'static
+    type ScopedActorTaskT<M, F, Fut>: Future<Output = Fut::Out> + Send + 'static
     where
         M: Send + 'static,
         F: FnOnce(Self, Self::ReceiveMessageT<M>, ActorRef<M>) -> Fut + Send + 'static,
-        Fut: Future<Output = (Self, Output)> + Send + 'static,
-        Output: Send + 'static;
+        Fut: ActorFuture<Self> + Send + 'static,
+        Fut::Out: Send + 'static;
+
+    /// The future returned by [create_child](Self::create_child).
+    ///
+    /// Note that this is a named type rather than an `impl Future`: an opaque type would capture
+    /// the `Output` generic parameter of [create_child](Self::create_child), which must not appear
+    /// in any type stored in the coroutine of the actor calling it.
+    /// See [ActorFuture] for the rationale.
+    type CreateChildFutureT<'a, M, F, Fut>: Future<Output = CreatedActor<M, Self::ScopedActorTaskT<M, F, Fut>>>
+        + Send
+        + 'a
+    where
+        Self: 'a,
+        M: Send + 'static,
+        F: FnOnce(Self, Self::ReceiveMessageT<M>, ActorRef<M>) -> Fut + Send + 'static,
+        Fut: ActorFuture<Self> + Send + 'static,
+        Fut::Out: Send + 'static;
 
     /// Creates a child actor of future `Fut` that can receive messages of type `M`.
     ///
@@ -51,10 +68,7 @@ pub trait CreateChild: Sized + Send + 'static {
     ///
     /// The scoped task returns the output of the actor's future.
     /// If you want to obtain the output, await the scoped task.
-    fn create_child<M, F, Fut, Output>(
-        &mut self,
-        f: F,
-    ) -> impl Future<Output = CreatedActor<M, Self::ScopedActorTaskT<M, F, Fut, Output>>> + Send + '_
+    fn create_child<M, F, Fut, Output>(&mut self, f: F) -> Self::CreateChildFutureT<'_, M, F, Fut>
     where
         M: Send + 'static,
         F: FnOnce(Self, Self::ReceiveMessageT<M>, ActorRef<M>) -> Fut + Send + 'static,

@@ -5,7 +5,7 @@ use crate::core::actor_ref::ActorRef;
 use crate::core::created_actor::CreatedActor;
 use futures::channel::mpsc;
 
-pub fn actum<M, F, Fut, Output>(f: F) -> CreatedActor<M, ScopedActorTask<M, F, Fut, Output>>
+pub fn actum<M, F, Fut, Output>(f: F) -> CreatedActor<M, ScopedActorTask<M, F, Fut>>
 where
     M: Send + 'static,
     F: FnOnce(ActorCell, MessageReceiver<M>, ActorRef<M>) -> Fut + Send + 'static,

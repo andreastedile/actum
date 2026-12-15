@@ -6,22 +6,22 @@ where
     C: CreateChild,
     R: ReceiveMessage<u64>,
 {
-    let child = cell
-        .create_child(move |cell, receiver, me| async move { generic_child(cell, receiver, me).await })
-        .await;
+    // Pass the function directly: wrapping it in a closure with an async block
+    // does not compile if the output of the child contains a reference.
+    let child = cell.create_child(generic_child).await;
     let span = tracing::trace_span!("child");
     let _child_handle = tokio::spawn(child.task.instrument(span));
 
     (cell, ())
 }
 
-async fn generic_child<C, R>(cell: C, _receiver: R, _me: ActorRef<u64>) -> (C, ())
+async fn generic_child<C, R>(cell: C, _receiver: R, _me: ActorRef<u64>) -> (C, &'static str)
 where
     C: CreateChild,
     R: ReceiveMessage<u64>,
 {
     tracing::info!("hello from child!");
-    (cell, ())
+    (cell, "the real child")
 }
 
 #[tokio::test]
@@ -46,10 +46,10 @@ async fn test() {
     let handle = tokio::spawn(task.instrument(span));
 
     let mut child_tk = parent_tk
-        .expect_create_child_effect_and_inject::<u64, ()>(Box::new(|cell, _receiver, _me| {
+        .expect_create_child_effect_and_inject::<u64, &'static str>(Box::new(|cell, _receiver, _me| {
             async {
                 tracing::info!("Hello from mock!");
-                (cell, ())
+                (cell, "the mock child")
             }
             .boxed()
         }))

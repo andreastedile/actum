@@ -1,5 +1,6 @@
 use crate::actor::create_child::ActorCell;
 use crate::actor::receive_message::MessageReceiver;
+use crate::core::actor_future::ActorFuture;
 use crate::core::children_tracker::{ChildrenTracker, WakeParentOnDrop};
 use crate::prelude::ActorRef;
 use std::marker::PhantomPinned;
@@ -7,14 +8,20 @@ use std::mem;
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
 
-pub struct ScopedActorTask<M, F, Fut, Output> {
-    state: TaskState<M, F, Fut, Output>,
+pub struct ScopedActorTask<M, F, Fut>
+where
+    Fut: ActorFuture<ActorCell>,
+{
+    state: TaskState<M, F, Fut>,
     /// None if there is no parent (thus, the actor is the root of the tree).
     _waker: Option<WakeParentOnDrop>,
     _pin: PhantomPinned,
 }
 
-enum TaskState<M, F, Fut, Output> {
+enum TaskState<M, F, Fut>
+where
+    Fut: ActorFuture<ActorCell>,
+{
     State0 {
         f: F,
         receiver: MessageReceiver<M>,
@@ -26,12 +33,15 @@ enum TaskState<M, F, Fut, Output> {
     },
     State2 {
         tracker: ChildrenTracker,
-        output: Output,
+        output: Fut::Out,
     },
     Completed,
 }
 
-impl<M, F, Fut, Output> ScopedActorTask<M, F, Fut, Output> {
+impl<M, F, Fut> ScopedActorTask<M, F, Fut>
+where
+    Fut: ActorFuture<ActorCell>,
+{
     pub(crate) const fn new(
         f: F,
         cell: ActorCell,
@@ -52,14 +62,14 @@ impl<M, F, Fut, Output> ScopedActorTask<M, F, Fut, Output> {
     }
 }
 
-impl<M, F, Fut, Output> Future for ScopedActorTask<M, F, Fut, Output>
+impl<M, F, Fut> Future for ScopedActorTask<M, F, Fut>
 where
     M: Send + 'static,
     F: FnOnce(ActorCell, MessageReceiver<M>, ActorRef<M>) -> Fut + Send + 'static,
-    Fut: Future<Output = (ActorCell, Output)> + Send + 'static,
-    Output: Send + 'static,
+    Fut: ActorFuture<ActorCell> + Send + 'static,
+    Fut::Out: Send + 'static,
 {
-    type Output = Output;
+    type Output = Fut::Out;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         // SAFETY:

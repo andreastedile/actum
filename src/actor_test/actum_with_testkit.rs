@@ -8,7 +8,7 @@ use crate::prelude::{ActorRef, Testkit};
 use either::Either;
 use futures::channel::{mpsc, oneshot};
 
-pub fn actum_with_testkit<M, F, Fut, Output>(f: F) -> ActumWithTestkit<M, ScopedActorTask<M, F, Fut, Output>, Output>
+pub fn actum_with_testkit<M, F, Fut, Output>(f: F) -> ActumWithTestkit<M, ScopedActorTask<M, F, Fut>, Output>
 where
     M: Send + 'static,
     F: FnOnce(ActorCell, MessageReceiver<M>, ActorRef<M>) -> Fut + Send + 'static,

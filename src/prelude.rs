@@ -7,6 +7,7 @@ pub use crate::actor_test::effect::create_child_effect::CreateChildEffect;
 pub use crate::actor_test::effect::create_child_effect::TypeErasedCreateChildEffect;
 pub use crate::actor_test::effect::recv_effect::RecvEffect;
 pub use crate::actor_test::testkit::Testkit;
+pub use crate::core::actor_future::ActorFuture;
 pub use crate::core::actor_ref::ActorRef;
 pub use crate::core::create_child::CreateChild;
 pub use crate::core::created_actor::CreatedActor;
