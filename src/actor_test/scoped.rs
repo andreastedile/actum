@@ -95,7 +95,7 @@ where
                     // since this state does not contain a pinned Future yet,
                     // we can safely move out the field.
                     let TaskState::State0 {
-                        either: f,
+                        either,
                         receiver,
                         cell,
                         actor_ref,
@@ -106,7 +106,7 @@ where
                         unreachable!();
                     };
 
-                    let either = match f {
+                    let either = match either {
                         Either::Left(f) => {
                             let fut = f(cell, receiver, actor_ref);
                             let md = ManuallyDrop::new(fut);
