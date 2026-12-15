@@ -4,7 +4,7 @@ pub mod recv_effect;
 
 use crate::actor_test::effect::completed_effect::{CompletedEffect, CompletedEffectPrivate, CompletedEffectToTestkit};
 use crate::actor_test::effect::create_child_effect::{
-    UntypedCreateChildEffect, UntypedCreateChildEffectPrivate, UntypedCreateChildEffectToTestkit,
+    CreateChildEffectPrivate, CreateChildEffectToTestkit, TypeErasedCreateChildEffect,
 };
 use crate::actor_test::effect::recv_effect::{RecvEffect, RecvEffectPrivate, RecvEffectToTestkit};
 use enum_as_inner::EnumAsInner;
@@ -13,7 +13,7 @@ use std::fmt::{Debug, Formatter};
 #[derive(EnumAsInner)]
 pub enum Effect<'a, M, Output> {
     Recv(RecvEffect<'a, M>),
-    CreateChild(UntypedCreateChildEffect<'a>),
+    CreateChild(TypeErasedCreateChildEffect<'a>),
     Completed(CompletedEffect<'a, Output>),
 }
 
@@ -34,8 +34,8 @@ impl<'a, M, Output> From<&'a mut EffectPrivate<M, Output>> for Effect<'a, M, Out
                 recv: &mut variant.recv,
                 discarded: &mut variant.discarded,
             }),
-            EffectPrivate::CreateChild(variant) => Self::CreateChild(UntypedCreateChildEffect {
-                untyped_testkit: variant.untyped_testkit.take().unwrap(),
+            EffectPrivate::CreateChild(variant) => Self::CreateChild(TypeErasedCreateChildEffect {
+                testkit: variant.testkit.take().unwrap(),
                 injected: &mut variant.injected,
             }),
             EffectPrivate::Completed(variant) => Self::Completed(CompletedEffect {
@@ -47,7 +47,7 @@ impl<'a, M, Output> From<&'a mut EffectPrivate<M, Output>> for Effect<'a, M, Out
 
 pub(crate) enum EffectPrivate<M, Output> {
     Recv(RecvEffectPrivate<M>),
-    CreateChild(UntypedCreateChildEffectPrivate),
+    CreateChild(CreateChildEffectPrivate),
     Completed(CompletedEffectPrivate<Output>),
 }
 
@@ -60,10 +60,10 @@ impl<M, Output> From<RecvEffectToTestkit<M>> for EffectPrivate<M, Output> {
     }
 }
 
-impl<M, Output> From<UntypedCreateChildEffectToTestkit> for EffectPrivate<M, Output> {
-    fn from(effect: UntypedCreateChildEffectToTestkit) -> Self {
-        Self::CreateChild(UntypedCreateChildEffectPrivate {
-            untyped_testkit: Some(effect.untyped_testkit),
+impl<M, Output> From<CreateChildEffectToTestkit> for EffectPrivate<M, Output> {
+    fn from(effect: CreateChildEffectToTestkit) -> Self {
+        Self::CreateChild(CreateChildEffectPrivate {
+            testkit: Some(effect.testkit),
             injected: None,
         })
     }

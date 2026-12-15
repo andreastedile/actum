@@ -1,6 +1,6 @@
 use crate::actor_test::create_child::ActorCell;
 use crate::actor_test::effect::completed_effect::{CompletedEffectToActor, CompletedEffectToTestkit};
-use crate::actor_test::effect::create_child_effect::{CreateChildEffectToActor, UntypedCreateChildEffectToTestkit};
+use crate::actor_test::effect::create_child_effect::{CreateChildEffectToActor, CreateChildEffectToTestkit};
 use crate::actor_test::effect::recv_effect::{RecvEffectToActor, RecvEffectToTestkit};
 use crate::actor_test::receive_message::MessageReceiver;
 use crate::actor_test::scoped::ScopedActorTask;
@@ -17,7 +17,7 @@ where
 {
     let recv_effect_to_testkit_channel = mpsc::channel::<RecvEffectToTestkit<M>>(1);
     let recv_effect_to_actor_channel = mpsc::channel::<RecvEffectToActor<M>>(1);
-    let create_child_effect_to_testkit_channel = mpsc::channel::<UntypedCreateChildEffectToTestkit>(1);
+    let create_child_effect_to_testkit_channel = mpsc::channel::<CreateChildEffectToTestkit>(1);
     let create_child_effect_to_actor_channel = mpsc::channel::<CreateChildEffectToActor>(1);
     let completed_effect_to_testkit_channel = oneshot::channel::<CompletedEffectToTestkit<Output>>();
     let completed_effect_to_actor_channel = oneshot::channel::<CompletedEffectToActor<Output>>();

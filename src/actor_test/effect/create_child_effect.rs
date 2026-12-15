@@ -1,61 +1,60 @@
-use crate::actor_test::scoped::{BoxTestActor, UntypedBoxTestActor};
-use crate::actor_test::testkit::{Testkit, UntypedTestkit};
+use crate::actor_test::scoped::BoxTestActor;
+use crate::actor_test::testkit::Testkit;
+use std::any::Any;
 use std::fmt::{Debug, Formatter};
 
-pub(crate) struct UntypedCreateChildEffectPrivate {
+pub(crate) struct CreateChildEffectPrivate {
     /// Wrapped in Option so that it can be taken.
-    pub untyped_testkit: Option<UntypedTestkit>,
-    pub injected: Option<UntypedBoxTestActor>,
+    pub testkit: Option<Box<dyn Any + Send>>,
+    /// Wrapped in Option so that it can be taken.
+    pub injected: Option<Box<dyn Any + Send>>,
 }
 
-impl Debug for UntypedCreateChildEffectPrivate {
+impl Debug for CreateChildEffectPrivate {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CreateChildEffect")
-            .field("untyped_testkit", &self.untyped_testkit)
+            .field("testkit", &self.testkit)
             .field("injected", &self.injected)
             .finish()
     }
 }
 
-pub struct UntypedCreateChildEffect<'a> {
-    pub untyped_testkit: UntypedTestkit,
-    pub(crate) injected: &'a mut Option<UntypedBoxTestActor>,
+pub struct TypeErasedCreateChildEffect<'a> {
+    pub testkit: Box<dyn Any + Send>,
+    pub(crate) injected: &'a mut Option<Box<dyn Any + Send>>,
 }
 
-impl<'a> Debug for UntypedCreateChildEffect<'a> {
+impl<'a> Debug for TypeErasedCreateChildEffect<'a> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("UntypedCreateChildEffect")
-            .field("untyped_testkit", &self.untyped_testkit)
+        f.debug_struct("TypeErasedCreateChildEffect")
+            .field("testkit", &self.testkit)
             .field("injected", &self.injected)
             .finish()
     }
 }
 
-impl<'a> UntypedCreateChildEffect<'a> {
+impl<'a> TypeErasedCreateChildEffect<'a> {
     pub fn downcast<M: 'static, Output: 'static>(mut self) -> Result<CreateChildEffect<'a, M, Output>, Self> {
-        match self.untyped_testkit.downcast::<M, Output>() {
+        match self.testkit.downcast::<Testkit<M, Output>>() {
             Ok(testkit) => Ok(CreateChildEffect {
-                testkit,
+                testkit: *testkit,
                 injected: &mut *self.injected,
             }),
-            Err(untyped_testkit) => {
-                self.untyped_testkit = untyped_testkit;
+            Err(testkit) => {
+                self.testkit = testkit;
                 Err(self)
             }
         }
     }
 
     pub fn downcast_unwrap<M: 'static, Output: 'static>(self) -> CreateChildEffect<'a, M, Output> {
-        CreateChildEffect {
-            testkit: self.untyped_testkit.downcast::<M, Output>().unwrap(),
-            injected: &mut *self.injected,
-        }
+        self.downcast().unwrap()
     }
 }
 
 pub struct CreateChildEffect<'a, M, Output> {
     pub testkit: Testkit<M, Output>,
-    pub(crate) injected: &'a mut Option<UntypedBoxTestActor>,
+    pub(crate) injected: &'a mut Option<Box<dyn Any + Send>>,
 }
 
 impl<'a, M, Output> Debug for CreateChildEffect<'a, M, Output> {
@@ -72,27 +71,27 @@ impl<'a, M, Output> CreateChildEffect<'a, M, Output> {
         M: Send + 'static,
         Output: Send + 'static,
     {
-        *self.injected = Some(actor.into());
+        *self.injected = Some(Box::new(actor));
         self.testkit
     }
 }
 
 /// From the actor under test to the testkit.
-pub(crate) struct UntypedCreateChildEffectToTestkit {
-    pub untyped_testkit: UntypedTestkit,
+pub(crate) struct CreateChildEffectToTestkit {
+    pub testkit: Box<dyn Any + Send>,
 }
 
-impl Debug for UntypedCreateChildEffectToTestkit {
+impl Debug for CreateChildEffectToTestkit {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CreateChildEffect")
-            .field("testkit", &self.untyped_testkit)
+            .field("testkit", &self.testkit)
             .finish()
     }
 }
 
 /// From the testkit to the actor under test.
 pub(crate) struct CreateChildEffectToActor {
-    pub injected: Option<UntypedBoxTestActor>,
+    pub injected: Option<Box<dyn std::any::Any + Send>>,
 }
 
 impl Debug for CreateChildEffectToActor {
@@ -103,8 +102,8 @@ impl Debug for CreateChildEffectToActor {
     }
 }
 
-impl From<UntypedCreateChildEffectPrivate> for CreateChildEffectToActor {
-    fn from(effect: UntypedCreateChildEffectPrivate) -> Self {
+impl From<CreateChildEffectPrivate> for CreateChildEffectToActor {
+    fn from(effect: CreateChildEffectPrivate) -> Self {
         CreateChildEffectToActor {
             injected: effect.injected,
         }

@@ -1,12 +1,11 @@
 use crate::actor_test::effect::completed_effect::{CompletedEffect, CompletedEffectToActor, CompletedEffectToTestkit};
 use crate::actor_test::effect::create_child_effect::{
-    CreateChildEffectToActor, UntypedCreateChildEffect, UntypedCreateChildEffectToTestkit,
+    CreateChildEffectToActor, CreateChildEffectToTestkit, TypeErasedCreateChildEffect,
 };
 use crate::actor_test::effect::recv_effect::{RecvEffect, RecvEffectToActor, RecvEffectToTestkit};
 use crate::actor_test::effect::{Effect, EffectPrivate};
 use futures::channel::{mpsc, oneshot};
 use futures::{FutureExt, StreamExt};
-use std::any::Any;
 use std::fmt::{Debug, Formatter};
 use std::future::poll_fn;
 use std::task::{Context, Poll};
@@ -33,7 +32,7 @@ impl<M, Output> Debug for Testkit<M, Output> {
 struct TestkitState<M, Output> {
     recv_effect_to_testkit_receiver: mpsc::Receiver<RecvEffectToTestkit<M>>,
     recv_effect_to_actor_sender: mpsc::Sender<RecvEffectToActor<M>>,
-    create_child_to_testkit_receiver: mpsc::Receiver<UntypedCreateChildEffectToTestkit>,
+    create_child_to_testkit_receiver: mpsc::Receiver<CreateChildEffectToTestkit>,
     create_child_effect_to_actor_sender: mpsc::Sender<CreateChildEffectToActor>,
     completed_effect_to_testkit_receiver: oneshot::Receiver<CompletedEffectToTestkit<Output>>,
     /// Wrapped in Option so that it can be taken.
@@ -87,7 +86,7 @@ impl<M, Output> Testkit<M, Output> {
     pub(crate) const fn new(
         recv_effect_to_testkit_receiver: mpsc::Receiver<RecvEffectToTestkit<M>>,
         recv_effect_to_actor_sender: mpsc::Sender<RecvEffectToActor<M>>,
-        create_child_to_testkit_receiver: mpsc::Receiver<UntypedCreateChildEffectToTestkit>,
+        create_child_to_testkit_receiver: mpsc::Receiver<CreateChildEffectToTestkit>,
         create_child_effect_to_actor_sender: mpsc::Sender<CreateChildEffectToActor>,
         completed_effect_to_testkit_receiver: oneshot::Receiver<CompletedEffectToTestkit<Output>>,
         completed_effect_to_actor_sender: oneshot::Sender<CompletedEffectToActor<Output>>,
@@ -217,7 +216,7 @@ impl<M, Output> Testkit<M, Output> {
         .await
     }
 
-    /// Receives a [UntypedCreateChildEffect] from the actor under test and evaluates it with the provided closure.
+    /// Receives a [TypeErasedCreateChildEffect] from the actor under test and evaluates it with the provided closure.
     ///
     /// The closure can return a generic object, such as the [Testkit] of the child actor.
     ///
@@ -269,7 +268,7 @@ impl<M, Output> Testkit<M, Output> {
     #[must_use]
     pub async fn expect_create_child_effect<T>(
         &mut self,
-        handler: impl for<'a> AsyncFnOnce(UntypedCreateChildEffect) -> T,
+        handler: impl for<'a> AsyncFnOnce(TypeErasedCreateChildEffect) -> T,
     ) -> T
     where
         M: Send + 'static,
@@ -334,43 +333,10 @@ impl<M, Output> Testkit<M, Output> {
     }
 }
 
-/// A boxed [Testkit] which can be [downcast](UntypedTestkit::downcast).
-pub struct UntypedTestkit(Box<dyn Any + Send>);
-
-impl Debug for UntypedTestkit {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("UntypedTestkit")
-    }
-}
-
-impl<M, Output> From<Testkit<M, Output>> for UntypedTestkit
-where
-    M: Send + 'static,
-    Output: Send + 'static,
-{
-    fn from(testkit: Testkit<M, Output>) -> Self {
-        Self(Box::new(testkit))
-    }
-}
-
-impl UntypedTestkit {
-    /// Attempt to downcast to a concrete typed [Testkit].
-    pub fn downcast<M: 'static, Output: 'static>(self) -> Result<Testkit<M, Output>, Self> {
-        match self.0.downcast::<Testkit<M, Output>>() {
-            Ok(testkit) => Ok(*testkit),
-            Err(testkit) => Err(Self(testkit)),
-        }
-    }
-
-    pub fn downcast_unwrap<M: 'static, Output: 'static>(self) -> Testkit<M, Output> {
-        *self.0.downcast::<Testkit<M, Output>>().unwrap()
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use crate::actor_test::actum_with_testkit::ActumWithTestkit;
     use crate::actor_test::actum_with_testkit::actum_with_testkit;
+    use crate::actor_test::actum_with_testkit::ActumWithTestkit;
 
     #[tokio::test]
     async fn test_that_closed_becomes_true_after_the_completed_effect_is_received() {

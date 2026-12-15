@@ -7,8 +7,6 @@ use either::Either;
 use futures::FutureExt;
 use futures::channel::oneshot;
 use futures::future::BoxFuture;
-use std::any::Any;
-use std::fmt::{Debug, Formatter};
 use std::marker::PhantomPinned;
 use std::mem;
 use std::mem::ManuallyDrop;
@@ -234,27 +232,3 @@ where
 #[rustfmt::skip]
 pub type BoxTestActor<M, Output> =
     Box<dyn FnOnce(ActorCell, MessageReceiver<M>, ActorRef<M>) -> BoxFuture<'static, (ActorCell, Output)> + Send + 'static>;
-
-pub(crate) struct UntypedBoxTestActor(Box<dyn Any + Send>);
-
-impl Debug for UntypedBoxTestActor {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("UntypedBoxTestActor")
-    }
-}
-
-impl<M, Output> From<BoxTestActor<M, Output>> for UntypedBoxTestActor
-where
-    M: 'static,
-    Output: 'static,
-{
-    fn from(actor: BoxTestActor<M, Output>) -> Self {
-        Self(Box::new(actor))
-    }
-}
-
-impl UntypedBoxTestActor {
-    pub fn downcast_unwrap<M: 'static, Output: 'static>(self) -> BoxTestActor<M, Output> {
-        self.0.downcast::<BoxTestActor<M, Output>>().unwrap()
-    }
-}

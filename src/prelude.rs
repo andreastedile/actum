@@ -4,7 +4,7 @@ pub use crate::actor_test::actum_with_testkit::actum_with_testkit;
 pub use crate::actor_test::effect::Effect;
 pub use crate::actor_test::effect::completed_effect::CompletedEffect;
 pub use crate::actor_test::effect::create_child_effect::CreateChildEffect;
-pub use crate::actor_test::effect::create_child_effect::UntypedCreateChildEffect;
+pub use crate::actor_test::effect::create_child_effect::TypeErasedCreateChildEffect;
 pub use crate::actor_test::effect::recv_effect::RecvEffect;
 pub use crate::actor_test::testkit::Testkit;
 pub use crate::core::actor_ref::ActorRef;

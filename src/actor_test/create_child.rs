@@ -1,8 +1,8 @@
 use crate::actor_test::effect::completed_effect::{CompletedEffectToActor, CompletedEffectToTestkit};
-use crate::actor_test::effect::create_child_effect::{CreateChildEffectToActor, UntypedCreateChildEffectToTestkit};
+use crate::actor_test::effect::create_child_effect::{CreateChildEffectToActor, CreateChildEffectToTestkit};
 use crate::actor_test::effect::recv_effect::{RecvEffectToActor, RecvEffectToTestkit};
 use crate::actor_test::receive_message::MessageReceiver;
-use crate::actor_test::scoped::ScopedActorTask;
+use crate::actor_test::scoped::{BoxTestActor, ScopedActorTask};
 use crate::core::children_tracker::ChildrenTracker;
 use crate::prelude::{ActorRef, CreateActorResult, CreateChild, Testkit};
 use either::Either;
@@ -11,13 +11,13 @@ use futures::channel::{mpsc, oneshot};
 
 pub struct ActorCell {
     pub(crate) tracker: ChildrenTracker,
-    create_child_effect_sender: mpsc::Sender<UntypedCreateChildEffectToTestkit>,
+    create_child_effect_sender: mpsc::Sender<CreateChildEffectToTestkit>,
     create_child_effect_receiver: mpsc::Receiver<CreateChildEffectToActor>,
 }
 
 impl ActorCell {
     pub(crate) fn new(
-        create_child_effect_sender: mpsc::Sender<UntypedCreateChildEffectToTestkit>,
+        create_child_effect_sender: mpsc::Sender<CreateChildEffectToTestkit>,
         create_child_effect_receiver: mpsc::Receiver<CreateChildEffectToActor>,
     ) -> Self {
         Self {
@@ -54,7 +54,7 @@ impl CreateChild for ActorCell {
     {
         let recv_effect_to_testkit_channel = mpsc::channel::<RecvEffectToTestkit<M>>(1);
         let recv_effect_to_actor_channel = mpsc::channel::<RecvEffectToActor<M>>(1);
-        let create_child_effect_to_testkit_channel = mpsc::channel::<UntypedCreateChildEffectToTestkit>(1);
+        let create_child_effect_to_testkit_channel = mpsc::channel::<CreateChildEffectToTestkit>(1);
         let create_child_effect_to_actor_channel = mpsc::channel::<CreateChildEffectToActor>(1);
         let completed_effect_to_testkit_channel = oneshot::channel::<CompletedEffectToTestkit<Output>>();
         let completed_effect_to_actor_channel = oneshot::channel::<CompletedEffectToActor<Output>>();
@@ -81,8 +81,8 @@ impl CreateChild for ActorCell {
             completed_effect_to_actor_channel.0,
         );
 
-        let create_child_to_testkit = UntypedCreateChildEffectToTestkit {
-            untyped_testkit: testkit.into(),
+        let create_child_to_testkit = CreateChildEffectToTestkit {
+            testkit: Box::new(testkit),
         };
 
         self.create_child_effect_sender
@@ -96,7 +96,8 @@ impl CreateChild for ActorCell {
             .expect("could not receive the effect back from the testkit");
 
         let either = if let Some(injected) = create_child_effect_to_actor.injected {
-            Either::Right(injected.downcast_unwrap::<M, Output>())
+            let box_test_actor = *injected.downcast::<BoxTestActor<M, Output>>().unwrap();
+            Either::Right(box_test_actor)
         } else {
             Either::Left(f)
         };
